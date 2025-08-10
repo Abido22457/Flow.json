@@ -1,0 +1,286 @@
+{
+  "name": "Telegram → Pexels → Kapwing → Instagram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "photo",
+          "text"
+        ],
+        "additionalFields": {}
+      },
+      "id": "Telegram Trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "credentials": {
+        "telegramApi": {
+          "token": "={{$env.TELEGRAM_BOT_TOKEN}}"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "string": [
+            {
+              "value1": "={{$json[\"photo\"]}}",
+              "operation": "notEmpty"
+            }
+          ]
+        }
+      },
+      "id": "If Has Photo",
+      "name": "If Has Photo",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "https://api.telegram.org/bot{{$env.TELEGRAM_BOT_TOKEN}}/getFile?file_id={{$json[\"photo\"][0][\"file_id\"]}}",
+        "options": {}
+      },
+      "id": "Get Telegram File Info",
+      "name": "Get Telegram File Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "={{'https://api.telegram.org/file/bot' + $env.TELEGRAM_BOT_TOKEN + '/' + $json[\"result\"][\"file_path\"]}}",
+        "options": {},
+        "responseFormat": "file"
+      },
+      "id": "Download Telegram Photo",
+      "name": "Download Telegram Photo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search",
+        "options": {},
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "query",
+              "value": "={{$json[\"text\"]}}"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            }
+          ]
+        },
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Authorization",
+              "value": "={{$env.PEXELS_API_KEY}}"
+            }
+          ]
+        }
+      },
+      "id": "Search Pexels",
+      "name": "Search Pexels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "={{$json[\"photos\"][0][\"src\"][\"original\"]}}",
+        "responseFormat": "file"
+      },
+      "id": "Download Pexels Photo",
+      "name": "Download Pexels Photo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "https://api.kapwing.com/v1/projects",
+        "method": "POST",
+        "authentication": "headerAuth",
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{$env.KAPWING_API_KEY}}"
+            }
+          ]
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            {
+              "name": "template_id",
+              "value": "60f6e05c0f6d0a001f5e4f20"
+            },
+            {
+              "name": "modifications",
+              "value": "[{\"type\":\"image\",\"src\":\"data:image/jpeg;base64,{{$binary.data.data}}\"},{\"type\":\"text\",\"text\":\"{{$json[\"text\"]}}\"}]"
+            }
+          ]
+        }
+      },
+      "id": "Kapwing Create Video",
+      "name": "Kapwing Create Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "interval": 10
+      },
+      "id": "Wait Kapwing",
+      "name": "Wait Kapwing",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "={{$json[\"url\"]}}",
+        "options": {}
+      },
+      "id": "Check Kapwing Status",
+      "name": "Check Kapwing Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "chatId": "={{$json[\"chat\"][\"id\"]}}",
+        "text": "Your video is ready: {{$json[\"download_url\"]}}"
+      },
+      "id": "Send Telegram Video Link",
+      "name": "Send Telegram Video Link",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "credentials": {
+        "telegramApi": {
+          "token": "={{$env.TELEGRAM_BOT_TOKEN}}"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://graph.facebook.com/v16.0/{{$env.INSTAGRAM_BUSINESS_ID}}/media",
+        "method": "POST",
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "video_url",
+              "value": "={{$json[\"download_url\"]}}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{$env.INSTAGRAM_ACCESS_TOKEN}}"
+            }
+          ]
+        }
+      },
+      "id": "Instagram Upload",
+      "name": "Instagram Upload",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "https://graph.facebook.com/v16.0/{{$env.INSTAGRAM_BUSINESS_ID}}/media_publish",
+        "method": "POST",
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "creation_id",
+              "value": "={{$json[\"id\"]}}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{$env.INSTAGRAM_ACCESS_TOKEN}}"
+            }
+          ]
+        }
+      },
+      "id": "Instagram Publish",
+      "name": "Instagram Publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          { "node": "If Has Photo", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "If Has Photo": {
+      "main": [
+        [
+          { "node": "Get Telegram File Info", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Search Pexels", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Get Telegram File Info": {
+      "main": [
+        [
+          { "node": "Download Telegram Photo", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Download Telegram Photo": {
+      "main": [
+        [
+          { "node": "Kapwing Create Video", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Search Pexels": {
+      "main": [
+        [
+          { "node": "Download Pexels Photo", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Download Pexels Photo": {
+      "main": [
+        [
+          { "node": "Kapwing Create Video", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Kapwing Create Video": {
+      "main": [
+        [
+          { "node": "Wait Kapwing", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Wait Kapwing": {
+      "main": [
+        [
+          { "node": "Check Kapwing Status", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Check Kapwing Status": {
+      "main": [
+        [
+          { "node": "Send Telegram Video Link", "type": "main", "index": 0 },
+          { "node": "Instagram Upload", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Instagram Upload": {
+      "main": [
+        [
+          { "node": "Instagram Publish", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  }
+}
